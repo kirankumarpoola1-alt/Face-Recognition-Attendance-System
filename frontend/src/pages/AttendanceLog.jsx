@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import axios from 'axios'
 import {
   Search, Filter, Trash2, Download, Shield, Star,
-  ChevronUp, ChevronDown, UserX, Bell, CheckCircle, XCircle
+  ChevronUp, ChevronDown, UserX, CheckCircle, XCircle
 } from 'lucide-react'
 
 // ── Captain America / Vibranium palette ──
@@ -107,24 +107,6 @@ function TabBtn({ active, onClick, icon: Icon, label, count, color, glow }) {
         }}>{count}</span>
       )}
     </button>
-  )
-}
-
-/* ── Toast Notification ── */
-function Toast({ msg, type, onClose }) {
-  useEffect(() => { const t = setTimeout(onClose, 3500); return ()=>clearTimeout(t) }, [])
-  const color = type==='success' ? '#22c55e' : CA.absent
-  return (
-    <div style={{
-      position:'fixed', bottom:30, right:30, zIndex:9999,
-      background:'rgba(4,8,20,0.97)', border:`1px solid ${color}50`,
-      borderRadius:6, padding:'12px 20px', display:'flex', alignItems:'center', gap:10,
-      boxShadow:`0 0 24px ${color}30`, animation:'slideUp 0.3s ease',
-      fontFamily:'Rajdhani, sans-serif', fontSize:13, fontWeight:600, color:'var(--text)',
-    }}>
-      {type==='success' ? <CheckCircle size={15} color={color}/> : <XCircle size={15} color={color}/>}
-      {msg}
-    </div>
   )
 }
 
@@ -318,24 +300,17 @@ function AttendanceTab({ records, load }) {
    ABSENTEES TAB
 ════════════════════════════════════════ */
 function AbsenteesTab({ allRecords }) {
-  const [date,       setDate]       = useState(new Date().toISOString().split('T')[0])
-  const [department, setDepartment] = useState('')
-  const [subject,    setSubject]    = useState('')
-  const [search,     setSearch]     = useState('')
-  const [allStudents,setAllStudents]= useState([])
-  const [hovered,    setHovered]    = useState(null)
-  const [toast,      setToast]      = useState(null)
-  const [notified,   setNotified]   = useState(new Set())
-  const [notifyAll,  setNotifyAll]  = useState(false)
+  const [date,        setDate]        = useState(new Date().toISOString().split('T')[0])
+  const [department,  setDepartment]  = useState('')
+  const [subject,     setSubject]     = useState('')
+  const [search,      setSearch]      = useState('')
+  const [allStudents, setAllStudents] = useState([])
+  const [hovered,     setHovered]     = useState(null)
 
-  // Load all students once
   useEffect(() => {
-    axios.get('/api/students')
-      .then(r => setAllStudents(r.data))
-      .catch(() => {})
+    axios.get('/api/students').then(r => setAllStudents(r.data)).catch(() => {})
   }, [])
 
-  // Present student IDs for selected date + filters
   const presentIds = new Set(
     allRecords
       .filter(r => r.date === date)
@@ -344,7 +319,6 @@ function AbsenteesTab({ allRecords }) {
       .map(r => r.student_id)
   )
 
-  // Absentees = all students NOT in present list
   const absentees = allStudents
     .filter(s => !presentIds.has(s.student_id || s.id || String(s._id)))
     .filter(s => !department || s.department?.toLowerCase().includes(department.toLowerCase()))
@@ -364,35 +338,17 @@ function AbsenteesTab({ allRecords }) {
     a.href = 'data:text/csv,' + encodeURIComponent(csv)
     a.download = `absentees_${date}.csv`
     a.click()
-    setToast({ msg: `Exported ${absentees.length} absentees`, type:'success' })
-  }
-
-  const handleNotify = (student) => {
-    // In a real app: axios.post('/api/notify', { student_id: student.id, date })
-    setNotified(prev => new Set([...prev, student.student_id || student.id]))
-    setToast({ msg: `Alert sent to ${student.name}`, type:'success' })
-  }
-
-  const handleNotifyAll = () => {
-    const ids = absentees.map(s => s.student_id || s.id)
-    setNotified(prev => new Set([...prev, ...ids]))
-    setNotifyAll(true)
-    setToast({ msg: `Alerts sent to ${absentees.length} absentees`, type:'success' })
-    setTimeout(() => setNotifyAll(false), 2000)
   }
 
   const hasFilters = department || subject
 
   return (
     <>
-      {toast && <Toast msg={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
-
       {/* Filter Panel */}
       <div style={{ background:'rgba(4,8,20,0.88)', backdropFilter:'blur(12px)', border:`1px solid ${CA.absentBorder}`, borderRadius:10, padding:20, marginBottom:20, position:'relative', overflow:'hidden' }}>
         <div style={{ position:'absolute', top:0, left:0, right:0, height:2, background:`linear-gradient(90deg,transparent,${CA.absent},#ff8fa3,${CA.absent},transparent)`, boxShadow:`0 0 10px ${CA.absentGlow}` }}/>
 
         <div style={{ display:'flex', gap:14, alignItems:'flex-end', flexWrap:'wrap' }}>
-          {/* Search */}
           <div style={{ position:'relative', flex:2, minWidth:200 }}>
             <Search size={13} style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', color:CA.absent, opacity:0.5, zIndex:2 }}/>
             <input placeholder="Search absentee by name or ID..."
@@ -404,8 +360,7 @@ function AbsenteesTab({ allRecords }) {
           </div>
 
           <HudInput label="DATE" type="date" value={date}
-            onChange={e=>{ setDate(e.target.value); setNotified(new Set()) }}
-            color={CA.absent}/>
+            onChange={e=>setDate(e.target.value)} color={CA.absent}/>
 
           <HudInput label="SUBJECT" placeholder="Any subject" value={subject}
             onChange={e=>setSubject(e.target.value)} color={CA.absent}/>
@@ -413,26 +368,16 @@ function AbsenteesTab({ allRecords }) {
           <HudInput label="DEPARTMENT" placeholder="Any dept" value={department}
             onChange={e=>setDepartment(e.target.value)} color={CA.absent}/>
 
-          {/* Clear */}
           <button onClick={()=>{ setDepartment(''); setSubject('') }}
             style={{ display:'flex', alignItems:'center', gap:6, padding:'9px 16px', borderRadius:4, border:`1px solid ${hasFilters?CA.red+'60':'rgba(100,110,140,0.2)'}`, background:hasFilters?`rgba(192,57,43,0.08)`:'transparent', color:hasFilters?CA.red:'rgba(100,110,140,0.5)', cursor:'pointer', fontFamily:'Rajdhani, sans-serif', fontSize:12, fontWeight:700, letterSpacing:'0.1em', textTransform:'uppercase', clipPath:'polygon(5px 0%,100% 0%,calc(100% - 5px) 100%,0% 100%)', transition:'all 0.2s', whiteSpace:'nowrap' }}>
             <Filter size={12}/> CLEAR
           </button>
 
-          {/* Export */}
           <button onClick={exportAbsenteesCSV} disabled={absentees.length===0}
             style={{ display:'flex', alignItems:'center', gap:6, padding:'9px 16px', borderRadius:4, border:`1px solid ${CA.absentBorder}`, background:CA.absentBg, color:absentees.length===0?'rgba(231,76,60,0.3)':CA.absent, cursor:absentees.length===0?'not-allowed':'pointer', fontFamily:'Rajdhani, sans-serif', fontSize:12, fontWeight:700, letterSpacing:'0.1em', textTransform:'uppercase', clipPath:'polygon(5px 0%,100% 0%,calc(100% - 5px) 100%,0% 100%)', transition:'all 0.2s', whiteSpace:'nowrap' }}
             onMouseEnter={e=>{ if(absentees.length) e.currentTarget.style.background='rgba(231,76,60,0.15)' }}
             onMouseLeave={e=>{ e.currentTarget.style.background=CA.absentBg }}>
             <Download size={12}/> EXPORT
-          </button>
-
-          {/* Notify All */}
-          <button onClick={handleNotifyAll} disabled={absentees.length===0}
-            style={{ display:'flex', alignItems:'center', gap:6, padding:'9px 16px', borderRadius:4, border:`1px solid ${absentees.length===0?'rgba(255,165,0,0.2)':'rgba(255,165,0,0.4)'}`, background:'rgba(255,165,0,0.07)', color:absentees.length===0?'rgba(255,165,0,0.3)':'#f4a23a', cursor:absentees.length===0?'not-allowed':'pointer', fontFamily:'Rajdhani, sans-serif', fontSize:12, fontWeight:700, letterSpacing:'0.1em', textTransform:'uppercase', clipPath:'polygon(5px 0%,100% 0%,calc(100% - 5px) 100%,0% 100%)', transition:'all 0.2s', whiteSpace:'nowrap' }}
-            onMouseEnter={e=>{ if(absentees.length) e.currentTarget.style.background='rgba(255,165,0,0.15)' }}
-            onMouseLeave={e=>{ e.currentTarget.style.background='rgba(255,165,0,0.07)' }}>
-            <Bell size={12}/> {notifyAll ? 'SENT!' : 'NOTIFY ALL'}
           </button>
         </div>
       </div>
@@ -440,12 +385,11 @@ function AbsenteesTab({ allRecords }) {
       {/* Stats bar */}
       <div style={{ display:'flex', gap:12, marginBottom:20, flexWrap:'wrap' }}>
         {[
-          { label:'TOTAL STUDENTS', value: allStudents.length, color: CA.primary, glow: CA.glow },
-          { label:'PRESENT TODAY',  value: presentIds.size,    color: '#22c55e',  glow: 'rgba(34,197,94,0.4)' },
-          { label:'ABSENTEES',      value: absentees.length,   color: CA.absent,  glow: CA.absentGlow },
-          { label:'ATTENDANCE %',   value: allStudents.length
-            ? `${Math.round((presentIds.size/allStudents.length)*100)}%`
-            : '—',
+          { label:'TOTAL STUDENTS', value: allStudents.length,  color: CA.primary, glow: CA.glow },
+          { label:'PRESENT TODAY',  value: presentIds.size,     color: '#22c55e',  glow: 'rgba(34,197,94,0.4)' },
+          { label:'ABSENTEES',      value: absentees.length,    color: CA.absent,  glow: CA.absentGlow },
+          { label:'ATTENDANCE %',
+            value: allStudents.length ? `${Math.round((presentIds.size/allStudents.length)*100)}%` : '—',
             color:'#f4a23a', glow:'rgba(244,162,58,0.4)'
           },
         ].map(({ label, value, color, glow }) => (
@@ -483,7 +427,7 @@ function AbsenteesTab({ allRecords }) {
           <table style={{ width:'100%', borderCollapse:'collapse' }}>
             <thead>
               <tr style={{ background:`rgba(231,76,60,0.04)` }}>
-                {['#','ABSENT AGENT','DIVISION','ROLL / ID','STATUS','ALERT'].map(label => (
+                {['#','ABSENT AGENT','DIVISION','ROLL / ID','STATUS'].map(label => (
                   <th key={label} style={{ padding:'11px 14px', textAlign:'left', fontFamily:'Share Tech Mono, monospace', fontSize:9, color:`${CA.absent}70`, letterSpacing:'0.12em', borderBottom:`1px solid ${CA.absentBorder}25`, fontWeight:600, whiteSpace:'nowrap' }}>
                     {label}
                   </th>
@@ -493,17 +437,14 @@ function AbsenteesTab({ allRecords }) {
             <tbody>
               {absentees.map((s, i) => {
                 const sid = s.student_id || s.id || String(s._id)
-                const isNotified = notified.has(sid)
                 return (
                   <tr key={sid}
                     onMouseEnter={()=>setHovered(sid)}
                     onMouseLeave={()=>setHovered(null)}
                     style={{ background:hovered===sid?`rgba(231,76,60,0.04)`:'transparent', transition:'background 0.15s', borderBottom:`1px solid ${CA.absentBorder}15`, animation:'rowIn 0.35s ease both', animationDelay:`${i*0.03}s` }}>
 
-                    {/* # */}
                     <td style={{ padding:'12px 14px', fontFamily:'Share Tech Mono, monospace', fontSize:10, color:`${CA.absent}30` }}>{String(i+1).padStart(3,'0')}</td>
 
-                    {/* Agent */}
                     <td style={{ padding:'12px 14px' }}>
                       <div style={{ display:'flex', alignItems:'center', gap:10 }}>
                         <ShieldAvatar name={s.name} absent/>
@@ -514,29 +455,17 @@ function AbsenteesTab({ allRecords }) {
                       </div>
                     </td>
 
-                    {/* Division */}
                     <td style={{ padding:'12px 14px', fontFamily:'Rajdhani, sans-serif', fontSize:13, color:'rgba(180,190,210,0.65)', fontWeight:500 }}>{s.department || '—'}</td>
 
-                    {/* Roll */}
                     <td style={{ padding:'12px 14px' }}>
                       <span style={{ display:'inline-flex', padding:'3px 10px', borderRadius:3, background:CA.absentBg, border:`1px solid ${CA.absentBorder}`, color:CA.absent, fontFamily:'Share Tech Mono, monospace', fontSize:10, letterSpacing:'0.08em', clipPath:'polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%)' }}>{sid}</span>
                     </td>
 
-                    {/* Status */}
                     <td style={{ padding:'12px 14px' }}>
                       <span style={{ display:'inline-flex', alignItems:'center', gap:5, padding:'3px 10px', borderRadius:3, background:'rgba(231,76,60,0.08)', border:`1px solid rgba(231,76,60,0.25)`, color:CA.absent, fontFamily:'Share Tech Mono, monospace', fontSize:9, letterSpacing:'0.08em', clipPath:'polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%)' }}>
                         <div style={{ width:5, height:5, borderRadius:'50%', background:CA.absent, animation:'pulse-dot 2s ease-in-out infinite' }}/>
                         ABSENT
                       </span>
-                    </td>
-
-                    {/* Alert button */}
-                    <td style={{ padding:'12px 14px' }}>
-                      <button onClick={()=>handleNotify(s)}
-                        style={{ display:'flex', alignItems:'center', gap:5, padding:'5px 12px', borderRadius:3, border:`1px solid ${isNotified?'rgba(34,197,94,0.4)':'rgba(244,162,58,0.35)'}`, background:isNotified?'rgba(34,197,94,0.08)':'rgba(244,162,58,0.07)', color:isNotified?'#22c55e':'#f4a23a', cursor:'pointer', fontFamily:'Rajdhani, sans-serif', fontSize:11, fontWeight:700, letterSpacing:'0.08em', textTransform:'uppercase', clipPath:'polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%)', transition:'all 0.2s', whiteSpace:'nowrap' }}>
-                        {isNotified ? <CheckCircle size={11}/> : <Bell size={11}/>}
-                        {isNotified ? 'SENT' : 'ALERT'}
-                      </button>
                     </td>
                   </tr>
                 )
@@ -550,7 +479,7 @@ function AbsenteesTab({ allRecords }) {
         <div style={{ marginTop:12, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
           <div style={{ display:'flex', alignItems:'center', gap:8 }}>
             <div style={{ height:1, width:20, background:CA.absentBorder }}/>
-            <span style={{ fontFamily:'Share Tech Mono, monospace', fontSize:9, color:`${CA.absent}40`, letterSpacing:'0.1em' }}>{absentees.length} ABSENT · {notified.size} ALERTED</span>
+            <span style={{ fontFamily:'Share Tech Mono, monospace', fontSize:9, color:`${CA.absent}40`, letterSpacing:'0.1em' }}>{absentees.length} ABSENT</span>
           </div>
           <div style={{ display:'flex', alignItems:'center', gap:6 }}>
             <UserX size={10} color={`${CA.absent}40`} strokeWidth={1.5}/>
@@ -604,7 +533,7 @@ export default function AttendanceLog() {
             <div style={{ display:'flex', alignItems:'center', gap:8, marginTop:6 }}>
               <div style={{ width:6, height:6, borderRadius:'50%', background: tab==='log'?CA.primary:CA.absent, animation:'pulse-dot 2s ease-in-out infinite', boxShadow:`0 0 6px ${tab==='log'?CA.primary:CA.absent}` }}/>
               <span style={{ fontFamily:'Share Tech Mono, monospace', fontSize:10, color:`${tab==='log'?CA.primary:CA.absent}70`, letterSpacing:'0.1em' }}>
-                {tab==='log' ? `${records.length} RECORDS SECURED · VIBRANIUM ENCRYPTED` : 'ABSENT AGENT TRACKING · ALERT PROTOCOL READY'}
+                {tab==='log' ? `${records.length} RECORDS SECURED · VIBRANIUM ENCRYPTED` : 'ABSENT AGENT TRACKING · PROTOCOL READY'}
               </span>
             </div>
           </div>
@@ -612,26 +541,10 @@ export default function AttendanceLog() {
 
         {/* ── TABS ── */}
         <div style={{ display:'flex', gap:6, marginBottom:24, borderBottom:`1px solid rgba(79,142,247,0.1)`, paddingBottom:16 }}>
-          <TabBtn
-            active={tab==='log'}
-            onClick={()=>setTab('log')}
-            icon={Shield}
-            label="Attendance Log"
-            count={records.length}
-            color={CA.primary}
-            glow={CA.glow}
-          />
-          <TabBtn
-            active={tab==='absent'}
-            onClick={()=>setTab('absent')}
-            icon={UserX}
-            label="Absentees"
-            color={CA.absent}
-            glow={CA.absentGlow}
-          />
+          <TabBtn active={tab==='log'} onClick={()=>setTab('log')} icon={Shield} label="Attendance Log" count={records.length} color={CA.primary} glow={CA.glow}/>
+          <TabBtn active={tab==='absent'} onClick={()=>setTab('absent')} icon={UserX} label="Absentees" color={CA.absent} glow={CA.absentGlow}/>
         </div>
 
-        {/* ── TAB CONTENT ── */}
         {tab === 'log'
           ? <AttendanceTab records={records} load={load}/>
           : <AbsenteesTab  allRecords={records}/>
